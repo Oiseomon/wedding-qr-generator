@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wedding QR Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<!-- SheetJS for Excel reading -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<style>
+:root{--burgundy:#3d0a1e;--burgundy-mid:#6b1535;--burgundy-light:#9c2045;--gold:#c9a84c;--gold-light:#e8c97a;--green:#1a6b3a;--green-light:#2d9e58;--cream:#fdf8f0;--cream-dark:#f0e8d6;--text-dark:#1a0a0e;--text-mid:#5a3d47;--text-light:#9a7a85;--shadow:0 4px 24px rgba(61,10,30,.1);--shadow-heavy:0 8px 40px rgba(61,10,30,.2);--radius:18px;--radius-sm:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text-dark);min-height:100vh}
+.header{background:linear-gradient(160deg,var(--burgundy) 0%,var(--burgundy-mid) 60%,#8b1a3d 100%);padding:48px 24px 36px;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 25% 0%,rgba(201,168,76,.2) 0%,transparent 55%),radial-gradient(ellipse at 80% 100%,rgba(201,168,76,.12) 0%,transparent 50%)}
+.header-eyebrow{font-family:'Cormorant Garamond',serif;font-size:13px;letter-spacing:5px;color:var(--gold-light);opacity:.8;text-transform:uppercase;margin-bottom:8px;position:relative}
+.header h1{font-family:'Cormorant Garamond',serif;font-size:48px;font-weight:700;color:white;line-height:1.05;position:relative}
+.header h1 em{color:var(--gold-light);font-style:normal}
+.header-sub{font-size:13px;color:rgba(255,255,255,.55);letter-spacing:2px;text-transform:uppercase;margin-top:10px;font-weight:300;position:relative}
+.header-rule{display:flex;align-items:center;gap:12px;max-width:180px;margin:14px auto 0;position:relative}
+.header-rule::before,.header-rule::after{content:'';flex:1;height:1px;background:var(--gold);opacity:.35}
+.header-rule span{color:var(--gold);font-size:14px}
+.page{max-width:900px;margin:0 auto;padding:28px 20px 60px}
+.steps{display:flex;gap:8px;margin-bottom:28px}
+.step{flex:1;padding:14px 10px;background:white;border-radius:var(--radius-sm);text-align:center;box-shadow:var(--shadow);border:2px solid transparent;transition:border-color .25s}
+.step.active{border-color:var(--gold)}.step.done{border-color:var(--green)}
+.step-num{width:28px;height:28px;border-radius:50%;background:var(--cream-dark);color:var(--text-light);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 6px;transition:all .25s}
+.step.active .step-num{background:var(--gold);color:white}.step.done .step-num{background:var(--green);color:white}
+.step-label{font-size:11px;font-weight:500;color:var(--text-light)}
+.step.active .step-label,.step.done .step-label{color:var(--text-dark)}
+.card{background:white;border-radius:var(--radius);padding:28px;box-shadow:var(--shadow);margin-bottom:20px}
+.card-title{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;color:var(--burgundy);margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.card-sub{font-size:14px;color:var(--text-light);margin-bottom:22px;line-height:1.5}
+.drop-zone{border:2px dashed var(--cream-dark);border-radius:var(--radius-sm);padding:40px 24px;text-align:center;cursor:pointer;transition:all .25s;position:relative}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--gold);background:rgba(201,168,76,.05)}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.drop-icon{font-size:40px;margin-bottom:12px}.drop-title{font-size:16px;font-weight:500;color:var(--text-mid);margin-bottom:4px}.drop-hint{font-size:13px;color:var(--text-light)}
+.mapper{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:16px}
+.mapper-field label{font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--text-light);display:block;margin-bottom:6px}
+.mapper-field select{width:100%;padding:11px 14px;border:2px solid var(--cream-dark);border-radius:8px;font-size:14px;font-family:'DM Sans',sans-serif;color:var(--text-dark);background:var(--cream);outline:none;transition:border-color .2s;cursor:pointer}
+.mapper-field select:focus{border-color:var(--burgundy-light);background:white}
+.mapper-required{color:var(--burgundy-light)}
+.preview-wrap{overflow-x:auto;margin-top:20px;border-radius:var(--radius-sm);border:1px solid var(--cream-dark)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--burgundy);color:white;padding:11px 14px;text-align:left;font-weight:500;font-size:12px;letter-spacing:.5px;text-transform:uppercase}
+td{padding:10px 14px;border-bottom:1px solid var(--cream-dark);color:var(--text-mid)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(201,168,76,.04)}
+.badge{display:inline-block;padding:3px 10px;border-radius:100px;font-size:11px;font-weight:600}
+.badge-1{background:#edf7f2;color:var(--green)}.badge-2{background:#fdeef3;color:var(--burgundy-light)}
+.generate-btn{width:100%;padding:18px;background:linear-gradient(135deg,var(--burgundy),var(--burgundy-mid));color:var(--gold-light);border:none;border-radius:var(--radius-sm);font-size:17px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:var(--shadow-heavy);transition:all .2s;margin-top:20px}
+.generate-btn:hover{transform:translateY(-2px)}.generate-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.progress-wrap{margin-top:16px;display:none}
+.progress-bar-bg{height:6px;background:var(--cream-dark);border-radius:99px;overflow:hidden}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--burgundy-light),var(--gold));border-radius:99px;transition:width .2s}
+.progress-label{font-size:13px;color:var(--text-light);margin-top:8px;text-align:center}
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat{background:white;border-radius:var(--radius-sm);padding:16px;text-align:center;box-shadow:var(--shadow)}
+.stat-num{font-family:'Cormorant Garamond',serif;font-size:40px;font-weight:700;color:var(--burgundy);line-height:1}
+.stat-label{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--text-light);margin-top:4px}
+.action-row{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap}
+.action-btn{flex:1;min-width:140px;padding:15px 20px;border:none;border-radius:var(--radius-sm);font-size:15px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s}
+.action-btn.primary{background:linear-gradient(135deg,var(--green),var(--green-light));color:white;box-shadow:0 4px 16px rgba(26,107,58,.3)}
+.action-btn.primary:hover{transform:translateY(-1px)}
+.action-btn.secondary{background:linear-gradient(135deg,var(--burgundy),var(--burgundy-mid));color:var(--gold-light);box-shadow:var(--shadow)}
+.action-btn.secondary:hover{transform:translateY(-1px)}
+.action-btn.outline{background:white;color:var(--text-mid);border:1px solid var(--cream-dark)}
+.action-btn.outline:hover{border-color:var(--burgundy-light);color:var(--burgundy-light)}
+.qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin-top:20px}
+.qr-item{background:white;border:1px solid var(--cream-dark);border-radius:var(--radius-sm);padding:16px;text-align:center;transition:all .2s;cursor:pointer;position:relative}
+.qr-item:hover{border-color:var(--gold);box-shadow:var(--shadow);transform:translateY(-2px)}
+.qr-item canvas{display:block;margin:0 auto 10px;width:140px!important;height:140px!important}
+.qr-name{font-size:13px;font-weight:600;color:var(--text-dark);margin-bottom:3px;line-height:1.3}
+.qr-meta{font-size:11px;color:var(--text-light)}
+.qr-dl{position:absolute;top:8px;right:8px;background:var(--cream);border:1px solid var(--cream-dark);border-radius:6px;padding:4px 8px;font-size:11px;color:var(--text-mid);cursor:pointer;opacity:0;transition:opacity .2s;font-family:'DM Sans',sans-serif}
+.qr-item:hover .qr-dl{opacity:1}
+.format-note{background:#fdf3e8;border:1px solid #f0d58c;border-radius:var(--radius-sm);padding:14px 16px;margin-top:14px}
+.format-note h4{font-size:13px;font-weight:600;color:#7a5a10;margin-bottom:6px}
+.format-note p{font-size:12px;color:#9a7a30;line-height:1.6}
+.format-note code{background:rgba(201,168,76,.2);padding:1px 6px;border-radius:4px;font-family:monospace;font-size:12px}
+#toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--green);color:white;padding:13px 22px;border-radius:100px;font-size:14px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,.2);z-index:100;opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:600px){.mapper{grid-template-columns:1fr}.stat-num{font-size:30px}.action-row{flex-direction:column}.action-btn{min-width:unset}.header h1{font-size:36px}}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-eyebrow">♡ &nbsp; Your Names Here &nbsp; ♡</div>
+  <h1>QR <em>Generator</em></h1>
+  <div class="header-rule"><span>✦</span></div>
+  <p class="header-sub">Upload · Generate · Download</p>
+</div>
+<div class="page">
+  <div class="steps">
+    <div class="step active" id="step1"><div class="step-num">1</div><div class="step-label">Upload Excel</div></div>
+    <div class="step" id="step2"><div class="step-num">2</div><div class="step-label">Map Columns</div></div>
+    <div class="step" id="step3"><div class="step-num">3</div><div class="step-label">Generate</div></div>
+    <div class="step" id="step4"><div class="step-num">4</div><div class="step-label">Download</div></div>
+  </div>
+  <div class="card" id="uploadCard">
+    <div class="card-title">📊 Upload Guest List</div>
+    <p class="card-sub">Upload your Excel or CSV file. One row per guest.</p>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+      <div class="drop-icon">📊</div>
+      <div class="drop-title">Tap to select your Excel or CSV file</div>
+      <div class="drop-hint">Supports .xlsx · .xls · .csv</div>
+    </div>
+    <div class="format-note">
+      <h4>📋 What your spreadsheet needs</h4>
+      <p>At minimum a column for <code>Guest Name</code>. Optionally <code>Admission</code> (1 or 2) and <code>Table</code>. Column names don't have to match exactly — you pick them in the next step.</p>
+    </div>
+  </div>
+  <div class="card" id="mapCard" style="display:none">
+    <div class="card-title">🗂 Map Your Columns</div>
+    <p class="card-sub">Match your spreadsheet columns to the right fields. We've tried to auto-detect them.</p>
+    <div class="mapper">
+      <div class="mapper-field"><label>Guest Name <span class="mapper-required">*</span></label><select id="colName"></select></div>
+      <div class="mapper-field"><label>Admission (1 or 2)</label><select id="colAdmission"></select></div>
+      <div class="mapper-field"><label>Table Number</label><select id="colTable"></select></div>
+    </div>
+    <div class="preview-wrap"><table id="previewTable"></table></div>
+    <button class="generate-btn" id="generateBtn" onclick="generateAll()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M17 14v3M14 17h3"/></svg>
+      Generate QR Codes
+    </button>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill" style="width:0%"></div></div>
+      <div class="progress-label" id="progressLabel">Starting…</div>
+    </div>
+  </div>
+  <div id="resultsSection" style="display:none">
+    <div class="stats-row">
+      <div class="stat"><div class="stat-num" id="statTotal">0</div><div class="stat-label">Total Guests</div></div>
+      <div class="stat"><div class="stat-num" id="statSingle">0</div><div class="stat-label">Admission × 1</div></div>
+      <div class="stat"><div class="stat-num" id="statDouble">0</div><div class="stat-label">Admission × 2</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">✅ Generated QR Codes</div>
+      <p class="card-sub">Tap any QR to download it. Use the buttons below to get everything at once.</p>
+      <div class="action-row">
+        <button class="action-btn primary" onclick="downloadAllZip()">⬇ Download All QRs (.zip)</button>
+        <button class="action-btn secondary" onclick="downloadJSON()">📄 Download JSON</button>
+        <button class="action-btn outline" onclick="startOver()">↩ Start Over</button>
+      </div>
+      <div class="qr-grid" id="qrGrid"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ── EMBEDDED QR CODE LIBRARY ──
+!function(t){if("object"==typeof exports&&"undefined"!=typeof module)module.exports=t();else if("function"==typeof define&&define.amd)define([],t);else{("undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof self?self:this).QRCode=t()}}(function(){return function t(e,n,r){function o(s,a){if(!n[s]){if(!e[s]){var u="function"==typeof require&&require;if(!a&&u)return u(s,!0);if(i)return i(s,!0);var c=new Error("Cannot find module '"+s+"'");throw c.code="MODULE_NOT_FOUND",c}var l=n[s]={exports:{}};e[s][0].call(l.exports,function(t){return o(e[s][1][t]||t)},l,l.exports,t,e,n,r)}return n[s].exports}for(var i="function"==typeof require&&require,s=0;s<r.length;s++)o(r[s]);return o}({1:[function(t,e,n){"use strict";var r={single_source_shortest_paths:function(t,e,n){var o={},i={};i[e]=0;var s,a,u,c,l,f,d,h=r.PriorityQueue.make();for(h.push(e,0);!h.empty();)for(u in a=(s=h.pop()).value,c=s.cost,l=t[a]||{})l.hasOwnProperty(u)&&(f=c+l[u],d=i[u],(void 0===i[u]||d>f)&&(i[u]=f,h.push(u,f),o[u]=a));if(void 0!==n&&void 0===i[n]){var g=["Could not find a path from ",e," to ",n,"."].join("");throw new Error(g)}return o},extract_shortest_path_from_predecessor_list:function(t,e){for(var n=[],r=e;r;)n.push(r),t[r],r=t[r];return n.reverse(),n},find_path:function(t,e,n){var o=r.single_source_shortest_paths(t,e,n);return r.extract_shortest_path_from_predecessor_list(o,n)},PriorityQueue:{make:function(t){var e,n=r.PriorityQueue,o={};for(e in t=t||{},n)n.hasOwnProperty(e)&&(o[e]=n[e]);return o.queue=[],o.sorter=t.sorter||n.default_sorter,o},default_sorter:function(t,e){return t.cost-e.cost},push:function(t,e){var n={value:t,cost:e};this.queue.push(n),this.queue.sort(this.sorter)},pop:function(){return this.queue.shift()},empty:function(){return 0===this.queue.length}}};void 0!==e&&(e.exports=r)},{}],2:[function(t,e,n){const r=t("./can-promise"),o=t("./core/qrcode"),i=t("./renderer/canvas"),s=t("./renderer/svg-tag.js");function a(t,e,n,i,s){const a=[].slice.call(arguments,1),u=a.length,c="function"==typeof a[u-1];if(!c&&!r())throw new Error("Callback required as last argument");if(!c){if(u<1)throw new Error("Too few arguments provided");return 1===u?(n=e,e=i=void 0):2!==u||e.getContext||(i=n,n=e,e=void 0),new Promise(function(r,s){try{const s=o.create(n,i);r(t(s,e,i))}catch(t){s(t)}})}if(u<2)throw new Error("Too few arguments provided");2===u?(s=n,n=e,e=i=void 0):3===u&&(e.getContext&&void 0===s?(s=i,i=void 0):(s=i,i=n,n=e,e=void 0));try{const r=o.create(n,i);s(null,t(r,e,i))}catch(t){s(t)}}n.create=o.create,n.toCanvas=a.bind(null,i.render),n.toDataURL=a.bind(null,i.renderToDataURL),n.toString=a.bind(null,function(t,e,n){return s.render(t,n)})},{"./can-promise":3,"./core/qrcode":19,"./renderer/canvas":26,"./renderer/svg-tag.js":27}],3:[function(t,e,n){e.exports=function(){return"function"==typeof Promise&&Promise.prototype&&Promise.prototype.then}},{}],4:[function(t,e,n){const r=t("./utils").getSymbolSize;n.getRowColCoords=function(t){if(1===t)return[];const e=Math.floor(t/7)+2,n=r(t),o=145===n?26:2*Math.ceil((n-13)/(2*e-2)),i=[n-7];for(let t=1;t<e-1;t++)i[t]=i[t-1]-o;return i.push(6),i.reverse()},n.getPositions=function(t){const e=[],r=n.getRowColCoords(t),o=r.length;for(let t=0;t<o;t++)for(let n=0;n<o;n++)0===t&&0===n||0===t&&n===o-1||t===o-1&&0===n||e.push([r[t],r[n]]);return e}},{"./utils":23}],5:[function(t,e,n){const r=t("./mode"),o=["0","1","2","3","4","5","6","7","8","9","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"," ","$","%","*","+","-",".","/",":"];function i(t){this.mode=r.ALPHANUMERIC,this.data=t}i.getBitsLength=function(t){return 11*Math.floor(t/2)+t%2*6},i.prototype.getLength=function(){return this.data.length},i.prototype.getBitsLength=function(){return i.getBitsLength(this.data.length)},i.prototype.write=function(t){let e;for(e=0;e+2<=this.data.length;e+=2){let n=45*o.indexOf(this.data[e]);n+=o.indexOf(this.data[e+1]),t.put(n,11)}this.data.length%2&&t.put(o.indexOf(this.data[e]),6)},e.exports=i},{"./mode":16}],6:[function(t,e,n){function r(){this.buffer=[],this.length=0}r.prototype={get:function(t){const e=Math.floor(t/8);return 1==(this.buffer[e]>>>7-t%8&1)},put:function(t,e){for(let n=0;n<e;n++)this.putBit(1==(t>>>e-n-1&1))},getLengthInBits:function(){return this.length},putBit:function(t){const e=Math.floor(this.length/8);this.buffer.length<=e&&this.buffer.push(0),t&&(this.buffer[e]|=128>>>this.length%8),this.length++}},e.exports=r},{}],7:[function(t,e,n){function r(t){if(!t||t<1)throw new Error("BitMatrix size must be defined and greater than 0");this.size=t,this.data=new Uint8Array(t*t),this.reservedBit=new Uint8Array(t*t)}r.prototype.set=function(t,e,n,r){const o=t*this.size+e;this.data[o]=n,r&&(this.reservedBit[o]=!0)},r.prototype.get=function(t,e){return this.data[t*this.size+e]},r.prototype.xor=function(t,e,n){this.data[t*this.size+e]^=n},r.prototype.isReserved=function(t,e){return this.reservedBit[t*this.size+e]},e.exports=r},{}],8:[function(t,e,n){const r=t("./mode");function o(t){this.mode=r.BYTE,this.data="string"==typeof t?(new TextEncoder).encode(t):new Uint8Array(t)}o.getBitsLength=function(t){return 8*t},o.prototype.getLength=function(){return this.data.length},o.prototype.getBitsLength=function(){return o.getBitsLength(this.data.length)},o.prototype.write=function(t){for(let e=0,n=this.data.length;e<n;e++)t.put(this.data[e],8)},e.exports=o},{"./mode":16}],9:[function(t,e,n){const r=t("./error-correction-level"),o=[1,1,1,1,1,1,1,1,1,1,2,2,1,2,2,4,1,2,4,4,2,4,4,4,2,4,6,5,2,4,6,6,2,5,8,8,4,5,8,8,4,5,8,11,4,8,10,11,4,9,12,16,4,9,16,16,6,10,12,18,6,10,17,16,6,11,16,19,6,13,18,21,7,14,21,25,8,16,20,25,8,17,23,25,9,17,23,34,9,18,25,30,10,20,27,32,12,21,29,35,12,23,34,37,12,25,34,40,13,26,35,42,14,28,38,45,15,29,40,48,16,31,43,51,17,33,45,54,18,35,48,57,19,37,51,60,19,38,53,63,20,40,56,66,21,43,59,70,22,45,62,74,24,47,65,77,25,49,68,81],i=[7,10,13,17,10,16,22,28,15,26,36,44,20,36,52,64,26,48,72,88,36,64,96,112,40,72,108,130,48,88,132,156,60,110,160,192,72,130,192,224,80,150,224,264,96,176,260,308,104,198,288,352,120,216,320,384,132,240,360,432,144,280,408,480,168,308,448,532,180,338,504,588,196,364,546,650,224,416,600,700,224,442,644,750,252,476,690,816,270,504,750,900,300,560,810,960,312,588,870,1050,336,644,952,1110,360,700,1020,1200,390,728,1050,1260,420,784,1140,1350,450,812,1200,1440,480,868,1290,1530,510,924,1350,1620,540,980,1440,1710,570,1036,1530,1800,570,1064,1590,1890,600,1120,1680,1980,630,1204,1770,2100,660,1260,1860,2220,720,1316,1950,2310,750,1372,2040,2430];n.getBlocksCount=function(t,e){switch(e){case r.L:return o[4*(t-1)+0];case r.M:return o[4*(t-1)+1];case r.Q:return o[4*(t-1)+2];case r.H:return o[4*(t-1)+3];default:return}},n.getTotalCodewordsCount=function(t,e){switch(e){case r.L:return i[4*(t-1)+0];case r.M:return i[4*(t-1)+1];case r.Q:return i[4*(t-1)+2];case r.H:return i[4*(t-1)+3];default:return}}},{"./error-correction-level":10}],10:[function(t,e,n){n.L={bit:1},n.M={bit:0},n.Q={bit:3},n.H={bit:2},n.isValid=function(t){return t&&void 0!==t.bit&&t.bit>=0&&t.bit<4},n.from=function(t,e){if(n.isValid(t))return t;try{return function(t){if("string"!=typeof t)throw new Error("Param is not a string");switch(t.toLowerCase()){case"l":case"low":return n.L;case"m":case"medium":return n.M;case"q":case"quartile":return n.Q;case"h":case"high":return n.H;default:throw new Error("Unknown EC Level: "+t)}}(t)}catch(t){return e}}},{}],11:[function(t,e,n){const r=t("./utils").getSymbolSize;n.getPositions=function(t){const e=r(t);return[[0,0],[e-7,0],[0,e-7]]}},{"./utils":23}],12:[function(t,e,n){const r=t("./utils"),o=r.getBCHDigit(1335);n.getEncodedBits=function(t,e){const n=t.bit<<3|e;let i=n<<10;for(;r.getBCHDigit(i)-o>=0;)i^=1335<<r.getBCHDigit(i)-o;return 21522^(n<<10|i)}},{"./utils":23}],13:[function(t,e,n){const r=new Uint8Array(512),o=new Uint8Array(256);!function(){let t=1;for(let e=0;e<255;e++)r[e]=t,o[t]=e,t<<=1,256&t&&(t^=285);for(let t=255;t<512;t++)r[t]=r[t-255]}(),n.log=function(t){if(t<1)throw new Error("log("+t+")");return o[t]},n.exp=function(t){return r[t]},n.mul=function(t,e){return 0===t||0===e?0:r[o[t]+o[e]]}},{}],14:[function(t,e,n){const r=t("./mode"),o=t("./utils");function i(t){this.mode=r.KANJI,this.data=t}i.getBitsLength=function(t){return 13*t},i.prototype.getLength=function(){return this.data.length},i.prototype.getBitsLength=function(){return i.getBitsLength(this.data.length)},i.prototype.write=function(t){let e;for(e=0;e<this.data.length;e++){let n=o.toSJIS(this.data[e]);if(n>=33088&&n<=40956)n-=33088;else{if(!(n>=57408&&n<=60351))throw new Error("Invalid SJIS character: "+this.data[e]+"\nMake sure your charset is UTF-8");n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13)}},e.exports=i},{"./mode":16,"./utils":23}],15:[function(t,e,n){n.Patterns={PATTERN000:0,PATTERN001:1,PATTERN010:2,PATTERN011:3,PATTERN100:4,PATTERN101:5,PATTERN110:6,PATTERN111:7};const r=3,o=3,i=40,s=10;function a(t,e,r){switch(t){case n.Patterns.PATTERN000:return(e+r)%2==0;case n.Patterns.PATTERN001:return e%2==0;case n.Patterns.PATTERN010:return r%3==0;case n.Patterns.PATTERN011:return(e+r)%3==0;case n.Patterns.PATTERN100:return(Math.floor(e/2)+Math.floor(r/3))%2==0;case n.Patterns.PATTERN101:return e*r%2+e*r%3==0;case n.Patterns.PATTERN110:return(e*r%2+e*r%3)%2==0;case n.Patterns.PATTERN111:return(e*r%3+(e+r)%2)%2==0;default:throw new Error("bad maskPattern:"+t)}}n.isValid=function(t){return null!=t&&""!==t&&!isNaN(t)&&t>=0&&t<=7},n.from=function(t){return n.isValid(t)?parseInt(t,10):void 0},n.getPenaltyN1=function(t){const e=t.size;let n=0,o=0,i=0,s=null,a=null;for(let u=0;u<e;u++){o=i=0,s=a=null;for(let c=0;c<e;c++){let e=t.get(u,c);e===s?o++:(o>=5&&(n+=r+(o-5)),s=e,o=1),e=t.get(c,u),e===a?i++:(i>=5&&(n+=r+(i-5)),a=e,i=1)}o>=5&&(n+=r+(o-5)),i>=5&&(n+=r+(i-5))}return n},n.getPenaltyN2=function(t){const e=t.size;let n=0;for(let r=0;r<e-1;r++)for(let o=0;o<e-1;o++){const e=t.get(r,o)+t.get(r,o+1)+t.get(r+1,o)+t.get(r+1,o+1);4!==e&&0!==e||n++}return n*o},n.getPenaltyN3=function(t){const e=t.size;let n=0,r=0,o=0;for(let i=0;i<e;i++){r=o=0;for(let s=0;s<e;s++)r=r<<1&2047|t.get(i,s),s>=10&&(1488===r||93===r)&&n++,o=o<<1&2047|t.get(s,i),s>=10&&(1488===o||93===o)&&n++}return n*i},n.getPenaltyN4=function(t){let e=0;const n=t.data.length;for(let r=0;r<n;r++)e+=t.data[r];return Math.abs(Math.ceil(100*e/n/5)-10)*s},n.applyMask=function(t,e){const n=e.size;for(let r=0;r<n;r++)for(let o=0;o<n;o++)e.isReserved(o,r)||e.xor(o,r,a(t,o,r))},n.getBestMask=function(t,e){const r=Object.keys(n.Patterns).length;let o=0,i=1/0;for(let s=0;s<r;s++){e(s),n.applyMask(s,t);const r=n.getPenaltyN1(t)+n.getPenaltyN2(t)+n.getPenaltyN3(t)+n.getPenaltyN4(t);n.applyMask(s,t),r<i&&(i=r,o=s)}return o}},{}],16:[function(t,e,n){const r=t("./version-check"),o=t("./regex");n.NUMERIC={id:"Numeric",bit:1,ccBits:[10,12,14]},n.ALPHANUMERIC={id:"Alphanumeric",bit:2,ccBits:[9,11,13]},n.BYTE={id:"Byte",bit:4,ccBits:[8,16,16]},n.KANJI={id:"Kanji",bit:8,ccBits:[8,10,12]},n.MIXED={bit:-1},n.getCharCountIndicator=function(t,e){if(!t.ccBits)throw new Error("Invalid mode: "+t);if(!r.isValid(e))throw new Error("Invalid version: "+e);return e>=1&&e<10?t.ccBits[0]:e<27?t.ccBits[1]:t.ccBits[2]},n.getBestModeForData=function(t){return o.testNumeric(t)?n.NUMERIC:o.testAlphanumeric(t)?n.ALPHANUMERIC:o.testKanji(t)?n.KANJI:n.BYTE},n.toString=function(t){if(t&&t.id)return t.id;throw new Error("Invalid mode")},n.isValid=function(t){return t&&t.bit&&t.ccBits},n.from=function(t,e){if(n.isValid(t))return t;try{return function(t){if("string"!=typeof t)throw new Error("Param is not a string");switch(t.toLowerCase()){case"numeric":return n.NUMERIC;case"alphanumeric":return n.ALPHANUMERIC;case"kanji":return n.KANJI;case"byte":return n.BYTE;default:throw new Error("Unknown mode: "+t)}}(t)}catch(t){return e}}},{"./regex":21,"./version-check":24}],17:[function(t,e,n){const r=t("./mode");function o(t){this.mode=r.NUMERIC,this.data=t.toString()}o.getBitsLength=function(t){return 10*Math.floor(t/3)+(t%3?t%3*3+1:0)},o.prototype.getLength=function(){return this.data.length},o.prototype.getBitsLength=function(){return o.getBitsLength(this.data.length)},o.prototype.write=function(t){let e,n,r;for(e=0;e+3<=this.data.length;e+=3)n=this.data.substr(e,3),r=parseInt(n,10),t.put(r,10);const o=this.data.length-e;o>0&&(n=this.data.substr(e),r=parseInt(n,10),t.put(r,3*o+1))},e.exports=o},{"./mode":16}],18:[function(t,e,n){const r=t("./galois-field");n.mul=function(t,e){const n=new Uint8Array(t.length+e.length-1);for(let o=0;o<t.length;o++)for(let i=0;i<e.length;i++)n[o+i]^=r.mul(t[o],e[i]);return n},n.mod=function(t,e){let n=new Uint8Array(t);for(;n.length-e.length>=0;){const t=n[0];for(let o=0;o<e.length;o++)n[o]^=r.mul(e[o],t);let o=0;for(;o<n.length&&0===n[o];)o++;n=n.slice(o)}return n},n.generateECPolynomial=function(t){let e=new Uint8Array([1]);for(let o=0;o<t;o++)e=n.mul(e,new Uint8Array([1,r.exp(o)]));return e}},{"./galois-field":13}],19:[function(t,e,n){const r=t("./utils"),o=t("./error-correction-level"),i=t("./bit-buffer"),s=t("./bit-matrix"),a=t("./alignment-pattern"),u=t("./finder-pattern"),c=t("./mask-pattern"),l=t("./error-correction-code"),f=t("./reed-solomon-encoder"),d=t("./version"),h=t("./format-info"),g=t("./mode"),p=t("./segments");function m(t,e,n){const r=t.size,o=h.getEncodedBits(e,n);let i,s;for(i=0;i<15;i++)s=1==(o>>i&1),i<6?t.set(i,8,s,!0):i<8?t.set(i+1,8,s,!0):t.set(r-15+i,8,s,!0),i<8?t.set(8,r-i-1,s,!0):i<9?t.set(8,15-i-1+1,s,!0):t.set(8,15-i-1,s,!0);t.set(r-8,8,1,!0)}function w(t,e,n){const o=new i;n.forEach(function(e){o.put(e.mode.bit,4),o.put(e.getLength(),g.getCharCountIndicator(e.mode,t)),e.write(o)});const s=8*(r.getSymbolTotalCodewords(t)-l.getTotalCodewordsCount(t,e));for(o.getLengthInBits()+4<=s&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(0);const a=(s-o.getLengthInBits())/8;for(let t=0;t<a;t++)o.put(t%2?17:236,8);return function(t,e,n){const o=r.getSymbolTotalCodewords(e),i=l.getTotalCodewordsCount(e,n),s=o-i,a=l.getBlocksCount(e,n),u=o%a,c=a-u,d=Math.floor(o/a),h=Math.floor(s/a),g=h+1,p=d-h,m=new f(p);let w=0;const y=new Array(a),E=new Array(a);let v=0;const A=new Uint8Array(t.buffer);for(let t=0;t<a;t++){const e=t<c?h:g;y[t]=A.slice(w,w+e),E[t]=m.encode(y[t]),w+=e,v=Math.max(v,e)}const C=new Uint8Array(o);let B,I,M=0;for(B=0;B<v;B++)for(I=0;I<a;I++)B<y[I].length&&(C[M++]=y[I][B]);for(B=0;B<p;B++)for(I=0;I<a;I++)C[M++]=E[I][B];return C}(o,t,e)}function y(t,e,n,o){let i;if(Array.isArray(t))i=p.fromArray(t);else{if("string"!=typeof t)throw new Error("Invalid data");{let r=e;if(!r){const e=p.rawSplit(t);r=d.getBestVersionForData(e,n)}i=p.fromString(t,r||40)}}const l=d.getBestVersionForData(i,n);if(!l)throw new Error("The amount of data is too big to be stored in a QR Code");if(e){if(e<l)throw new Error("\nThe chosen QR Code version cannot contain this amount of data.\nMinimum version required to store current data is: "+l+".\n")}else e=l;const f=w(e,n,i),h=r.getSymbolSize(e),g=new s(h);return function(t,e){const n=t.size,r=u.getPositions(e);for(let e=0;e<r.length;e++){const o=r[e][0],i=r[e][1];for(let e=-1;e<=7;e++)if(!(o+e<=-1||n<=o+e))for(let r=-1;r<=7;r++)i+r<=-1||n<=i+r||(e>=0&&e<=6&&(0===r||6===r)||r>=0&&r<=6&&(0===e||6===e)||e>=2&&e<=4&&r>=2&&r<=4?t.set(o+e,i+r,!0,!0):t.set(o+e,i+r,!1,!0))}}(g,e),function(t){const e=t.size;for(let n=8;n<e-8;n++){const e=n%2==0;t.set(n,6,e,!0),t.set(6,n,e,!0)}}(g),function(t,e){const n=a.getPositions(e);for(let e=0;e<n.length;e++){const r=n[e][0],o=n[e][1];for(let e=-2;e<=2;e++)for(let n=-2;n<=2;n++)-2===e||2===e||-2===n||2===n||0===e&&0===n?t.set(r+e,o+n,!0,!0):t.set(r+e,o+n,!1,!0)}}(g,e),m(g,n,0),e>=7&&function(t,e){const n=t.size,r=d.getEncodedBits(e);let o,i,s;for(let e=0;e<18;e++)o=Math.floor(e/3),i=e%3+n-8-3,s=1==(r>>e&1),t.set(o,i,s,!0),t.set(i,o,s,!0)}(g,e),function(t,e){const n=t.size;let r=-1,o=n-1,i=7,s=0;for(let a=n-1;a>0;a-=2)for(6===a&&a--;;){for(let n=0;n<2;n++)if(!t.isReserved(o,a-n)){let r=!1;s<e.length&&(r=1==(e[s]>>>i&1)),t.set(o,a-n,r),i--,-1===i&&(s++,i=7)}if(o+=r,o<0||n<=o){o-=r,r=-r;break}}}(g,f),isNaN(o)&&(o=c.getBestMask(g,m.bind(null,g,n))),c.applyMask(o,g),m(g,n,o),{modules:g,version:e,errorCorrectionLevel:n,maskPattern:o,segments:i}}n.create=function(t,e){if(void 0===t||""===t)throw new Error("No input text");let n,i,s=o.M;return void 0!==e&&(s=o.from(e.errorCorrectionLevel,o.M),n=d.from(e.version),i=c.from(e.maskPattern),e.toSJISFunc&&r.setToSJISFunction(e.toSJISFunc)),y(t,n,s,i)}},{"./alignment-pattern":4,"./bit-buffer":6,"./bit-matrix":7,"./error-correction-code":9,"./error-correction-level":10,"./finder-pattern":11,"./format-info":12,"./mask-pattern":15,"./mode":16,"./reed-solomon-encoder":20,"./segments":22,"./utils":23,"./version":25}],20:[function(t,e,n){const r=t("./polynomial");function o(t){this.genPoly=void 0,this.degree=t,this.degree&&this.initialize(this.degree)}o.prototype.initialize=function(t){this.degree=t,this.genPoly=r.generateECPolynomial(this.degree)},o.prototype.encode=function(t){if(!this.genPoly)throw new Error("Encoder not initialized");const e=new Uint8Array(t.length+this.degree);e.set(t);const n=r.mod(e,this.genPoly),o=this.degree-n.length;if(o>0){const t=new Uint8Array(this.degree);return t.set(n,o),t}return n},e.exports=o},{"./polynomial":18}],21:[function(t,e,n){const r="[0-9]+";let o="(?:[u3000-u303F]|[u3040-u309F]|[u30A0-u30FF]|[uFF00-uFFEF]|[u4E00-u9FAF]|[u2605-u2606]|[u2190-u2195]|u203B|[u2010u2015u2018u2019u2025u2026u201Cu201Du2225u2260]|[u0391-u0451]|[u00A7u00A8u00B1u00B4u00D7u00F7])+";o=o.replace(/u/g,"\\u");const i="(?:(?![A-Z0-9 $%*+\\-./:]|"+o+")(?:.|[\r\n]))+";n.KANJI=new RegExp(o,"g"),n.BYTE_KANJI=new RegExp("[^A-Z0-9 $%*+\\-./:]+","g"),n.BYTE=new RegExp(i,"g"),n.NUMERIC=new RegExp(r,"g"),n.ALPHANUMERIC=new RegExp("[A-Z $%*+\\-./:]+","g");const s=new RegExp("^"+o+"$"),a=new RegExp("^"+r+"$"),u=new RegExp("^[A-Z0-9 $%*+\\-./:]+$");n.testKanji=function(t){return s.test(t)},n.testNumeric=function(t){return a.test(t)},n.testAlphanumeric=function(t){return u.test(t)}},{}],22:[function(t,e,n){const r=t("./mode"),o=t("./numeric-data"),i=t("./alphanumeric-data"),s=t("./byte-data"),a=t("./kanji-data"),u=t("./regex"),c=t("./utils"),l=t("dijkstrajs");function f(t){return unescape(encodeURIComponent(t)).length}function d(t,e,n){const r=[];let o;for(;null!==(o=t.exec(n));)r.push({data:o[0],index:o.index,mode:e,length:o[0].length});return r}function h(t){const e=d(u.NUMERIC,r.NUMERIC,t),n=d(u.ALPHANUMERIC,r.ALPHANUMERIC,t);let o,i;c.isKanjiModeEnabled()?(o=d(u.BYTE,r.BYTE,t),i=d(u.KANJI,r.KANJI,t)):(o=d(u.BYTE_KANJI,r.BYTE,t),i=[]);return e.concat(n,o,i).sort(function(t,e){return t.index-e.index}).map(function(t){return{data:t.data,mode:t.mode,length:t.length}})}function g(t,e){switch(e){case r.NUMERIC:return o.getBitsLength(t);case r.ALPHANUMERIC:return i.getBitsLength(t);case r.KANJI:return a.getBitsLength(t);case r.BYTE:return s.getBitsLength(t)}}function p(t,e){let n;const u=r.getBestModeForData(t);if(n=r.from(e,u),n!==r.BYTE&&n.bit<u.bit)throw new Error('"'+t+'" cannot be encoded with mode '+r.toString(n)+".\n Suggested mode is: "+r.toString(u));switch(n!==r.KANJI||c.isKanjiModeEnabled()||(n=r.BYTE),n){case r.NUMERIC:return new o(t);case r.ALPHANUMERIC:return new i(t);case r.KANJI:return new a(t);case r.BYTE:return new s(t)}}n.fromArray=function(t){return t.reduce(function(t,e){return"string"==typeof e?t.push(p(e,null)):e.data&&t.push(p(e.data,e.mode)),t},[])},n.fromString=function(t,e){const o=function(t){const e=[];for(let n=0;n<t.length;n++){const o=t[n];switch(o.mode){case r.NUMERIC:e.push([o,{data:o.data,mode:r.ALPHANUMERIC,length:o.length},{data:o.data,mode:r.BYTE,length:o.length}]);break;case r.ALPHANUMERIC:e.push([o,{data:o.data,mode:r.BYTE,length:o.length}]);break;case r.KANJI:e.push([o,{data:o.data,mode:r.BYTE,length:f(o.data)}]);break;case r.BYTE:e.push([{data:o.data,mode:r.BYTE,length:f(o.data)}])}}return e}(h(t,c.isKanjiModeEnabled())),i=function(t,e){const n={},o={start:{}};let i=["start"];for(let s=0;s<t.length;s++){const a=t[s],u=[];for(let t=0;t<a.length;t++){const c=a[t],l=""+s+t;u.push(l),n[l]={node:c,lastCount:0},o[l]={};for(let t=0;t<i.length;t++){const s=i[t];n[s]&&n[s].node.mode===c.mode?(o[s][l]=g(n[s].lastCount+c.length,c.mode)-g(n[s].lastCount,c.mode),n[s].lastCount+=c.length):(n[s]&&(n[s].lastCount=c.length),o[s][l]=g(c.length,c.mode)+4+r.getCharCountIndicator(c.mode,e))}}i=u}for(let t=0;t<i.length;t++)o[i[t]].end=0;return{map:o,table:n}}(o,e),s=l.find_path(i.map,"start","end"),a=[];for(let t=1;t<s.length-1;t++)a.push(i.table[s[t]].node);return n.fromArray(function(t){return t.reduce(function(t,e){const n=t.length-1>=0?t[t.length-1]:null;return n&&n.mode===e.mode?(t[t.length-1].data+=e.data,t):(t.push(e),t)},[])}(a))},n.rawSplit=function(t){return n.fromArray(h(t,c.isKanjiModeEnabled()))}},{"./alphanumeric-data":5,"./byte-data":8,"./kanji-data":14,"./mode":16,"./numeric-data":17,"./regex":21,"./utils":23,dijkstrajs:1}],23:[function(t,e,n){let r;const o=[0,26,44,70,100,134,172,196,242,292,346,404,466,532,581,655,733,815,901,991,1085,1156,1258,1364,1474,1588,1706,1828,1921,2051,2185,2323,2465,2611,2761,2876,3034,3196,3362,3532,3706];n.getSymbolSize=function(t){if(!t)throw new Error('"version" cannot be null or undefined');if(t<1||t>40)throw new Error('"version" should be in range from 1 to 40');return 4*t+17},n.getSymbolTotalCodewords=function(t){return o[t]},n.getBCHDigit=function(t){let e=0;for(;0!==t;)e++,t>>>=1;return e},n.setToSJISFunction=function(t){if("function"!=typeof t)throw new Error('"toSJISFunc" is not a valid function.');r=t},n.isKanjiModeEnabled=function(){return void 0!==r},n.toSJIS=function(t){return r(t)}},{}],24:[function(t,e,n){n.isValid=function(t){return!isNaN(t)&&t>=1&&t<=40}},{}],25:[function(t,e,n){const r=t("./utils"),o=t("./error-correction-code"),i=t("./error-correction-level"),s=t("./mode"),a=t("./version-check"),u=r.getBCHDigit(7973);function c(t,e){return s.getCharCountIndicator(t,e)+4}function l(t,e){let n=0;return t.forEach(function(t){const r=c(t.mode,e);n+=r+t.getBitsLength()}),n}n.from=function(t,e){return a.isValid(t)?parseInt(t,10):e},n.getCapacity=function(t,e,n){if(!a.isValid(t))throw new Error("Invalid QR Code version");void 0===n&&(n=s.BYTE);const i=8*(r.getSymbolTotalCodewords(t)-o.getTotalCodewordsCount(t,e));if(n===s.MIXED)return i;const u=i-c(n,t);switch(n){case s.NUMERIC:return Math.floor(u/10*3);case s.ALPHANUMERIC:return Math.floor(u/11*2);case s.KANJI:return Math.floor(u/13);case s.BYTE:default:return Math.floor(u/8)}},n.getBestVersionForData=function(t,e){let r;const o=i.from(e,i.M);if(Array.isArray(t)){if(t.length>1)return function(t,e){for(let r=1;r<=40;r++)if(l(t,r)<=n.getCapacity(r,e,s.MIXED))return r}(t,o);if(0===t.length)return 1;r=t[0]}else r=t;return function(t,e,r){for(let o=1;o<=40;o++)if(e<=n.getCapacity(o,r,t))return o}(r.mode,r.getLength(),o)},n.getEncodedBits=function(t){if(!a.isValid(t)||t<7)throw new Error("Invalid QR Code version");let e=t<<12;for(;r.getBCHDigit(e)-u>=0;)e^=7973<<r.getBCHDigit(e)-u;return t<<12|e}},{"./error-correction-code":9,"./error-correction-level":10,"./mode":16,"./utils":23,"./version-check":24}],26:[function(t,e,n){const r=t("./utils");n.render=function(t,e,n){let o=n,i=e;void 0!==o||e&&e.getContext||(o=e,e=void 0),e||(i=function(){try{return document.createElement("canvas")}catch(t){throw new Error("You need to specify a canvas element")}}()),o=r.getOptions(o);const s=r.getImageWidth(t.modules.size,o),a=i.getContext("2d"),u=a.createImageData(s,s);return r.qrToImageData(u.data,t,o),function(t,e,n){t.clearRect(0,0,e.width,e.height),e.style||(e.style={}),e.height=n,e.width=n,e.style.height=n+"px",e.style.width=n+"px"}(a,i,s),a.putImageData(u,0,0),i},n.renderToDataURL=function(t,e,r){let o=r;void 0!==o||e&&e.getContext||(o=e,e=void 0),o||(o={});const i=n.render(t,e,o),s=o.type||"image/png",a=o.rendererOpts||{};return i.toDataURL(s,a.quality)}},{"./utils":28}],27:[function(t,e,n){const r=t("./utils");function o(t,e){const n=t.a/255,r=e+'="'+t.hex+'"';return n<1?r+" "+e+'-opacity="'+n.toFixed(2).slice(1)+'"':r}function i(t,e,n){let r=t+e;return void 0!==n&&(r+=" "+n),r}n.render=function(t,e,n){const s=r.getOptions(e),a=t.modules.size,u=t.modules.data,c=a+2*s.margin,l=s.color.light.a?"<path "+o(s.color.light,"fill")+' d="M0 0h'+c+"v"+c+'H0z"/>':"",f="<path "+o(s.color.dark,"stroke")+' d="'+function(t,e,n){let r="",o=0,s=!1,a=0;for(let u=0;u<t.length;u++){const c=Math.floor(u%e),l=Math.floor(u/e);c||s||(s=!0),t[u]?(a++,u>0&&c>0&&t[u-1]||(r+=s?i("M",c+n,.5+l+n):i("m",o,0),o=0,s=!1),c+1<e&&t[u+1]||(r+=i("h",a),a=0)):o++}return r}(u,a,s.margin)+'"/>',d='viewBox="0 0 '+c+" "+c+'"',h='<svg xmlns="http://www.w3.org/2000/svg" '+(s.width?'width="'+s.width+'" height="'+s.width+'" ':"")+d+' shape-rendering="crispEdges">'+l+f+"</svg>\n";return"function"==typeof n&&n(null,h),h}},{"./utils":28}],28:[function(t,e,n){function r(t){if("number"==typeof t&&(t=t.toString()),"string"!=typeof t)throw new Error("Color should be defined as hex string");let e=t.slice().replace("#","").split("");if(e.length<3||5===e.length||e.length>8)throw new Error("Invalid hex color: "+t);3!==e.length&&4!==e.length||(e=Array.prototype.concat.apply([],e.map(function(t){return[t,t]}))),6===e.length&&e.push("F","F");const n=parseInt(e.join(""),16);return{r:n>>24&255,g:n>>16&255,b:n>>8&255,a:255&n,hex:"#"+e.slice(0,6).join("")}}n.getOptions=function(t){t||(t={}),t.color||(t.color={});const e=void 0===t.margin||null===t.margin||t.margin<0?4:t.margin,n=t.width&&t.width>=21?t.width:void 0,o=t.scale||4;return{width:n,scale:n?4:o,margin:e,color:{dark:r(t.color.dark||"#000000ff"),light:r(t.color.light||"#ffffffff")},type:t.type,rendererOpts:t.rendererOpts||{}}},n.getScale=function(t,e){return e.width&&e.width>=t+2*e.margin?e.width/(t+2*e.margin):e.scale},n.getImageWidth=function(t,e){const r=n.getScale(t,e);return Math.floor((t+2*e.margin)*r)},n.qrToImageData=function(t,e,r){const o=e.modules.size,i=e.modules.data,s=n.getScale(o,r),a=Math.floor((o+2*r.margin)*s),u=r.margin*s,c=[r.color.light,r.color.dark];for(let e=0;e<a;e++)for(let n=0;n<a;n++){let l=4*(e*a+n),f=r.color.light;if(e>=u&&n>=u&&e<a-u&&n<a-u){f=c[i[Math.floor((e-u)/s)*o+Math.floor((n-u)/s)]?1:0]}t[l++]=f.r,t[l++]=f.g,t[l++]=f.b,t[l]=f.a}}},{}]},{},[2])(2)});
+
+// ── RENDER QR TO CANVAS ──
+// ── RENDER QR TO CANVAS (returns Promise<canvas>) ──
+function renderQR(token, size) {
+  return new Promise((resolve, reject) => {
+    const canvas = document.createElement('canvas');
+    QRCode.toCanvas(canvas, token, {
+      width: size,
+      margin: 2,
+      color: { dark: '#3d0a1e', light: '#ffffff' }
+    }, (err) => {
+      if (err) reject(err);
+      else resolve(canvas);
+    });
+  });
+}
+
+// ── APP STATE ──
+let rows = [], headers = [], guestData = [], canvases = {};
+
+// FILE UPLOAD
+const dropZone = document.getElementById('dropZone');
+document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) readFile(e.target.files[0]); };
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      if (data.length < 2) { toast('❌ File has no data rows', true); return; }
+      headers = data[0].map(h => String(h).trim());
+      rows = data.slice(1).filter(r => r.some(c => String(c).trim() !== ''));
+      toast('✓ Loaded ' + rows.length + ' rows');
+      setupMapper();
+    } catch(err) { toast('❌ Could not read file — check it is a valid Excel or CSV', true); console.error(err); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function setupMapper() {
+  ['colName','colAdmission','colTable'].forEach((id, i) => {
+    const hints = ['name','admission','table'];
+    const sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">— not mapped —</option>';
+    headers.forEach((h, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = h;
+      if (h.toLowerCase().includes(hints[i])) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', renderPreview);
+  });
+  document.getElementById('uploadCard').style.display = 'none';
+  document.getElementById('mapCard').style.display = 'block';
+  setStep(2);
+  renderPreview();
+}
+
+function renderPreview() {
+  const nameIdx = parseInt(document.getElementById('colName').value);
+  const admIdx = parseInt(document.getElementById('colAdmission').value);
+  const tableIdx = parseInt(document.getElementById('colTable').value);
+  const preview = rows.slice(0, 6);
+  let html = '<thead><tr><th>#</th><th>Name</th><th>Admission</th><th>Table</th></tr></thead><tbody>';
+  preview.forEach((row, i) => {
+    const name = isNaN(nameIdx) ? '—' : (row[nameIdx] || '—');
+    const adm = isNaN(admIdx) ? '1' : (row[admIdx] || '1');
+    const tbl = isNaN(tableIdx) ? '—' : (row[tableIdx] || '—');
+    const admNum = parseInt(adm) === 2 ? 2 : 1;
+    html += `<tr><td style="color:var(--text-light)">${i+1}</td><td><strong>${name}</strong></td><td><span class="badge badge-${admNum}">×${admNum}</span></td><td>${tbl}</td></tr>`;
+  });
+  if (rows.length > 6) html += `<tr><td colspan="4" style="text-align:center;color:var(--text-light);padding:12px;font-style:italic">… and ${rows.length-6} more guests</td></tr>`;
+  html += '</tbody>';
+  document.getElementById('previewTable').innerHTML = html;
+}
+
+async function generateAll() {
+  const nameIdx = parseInt(document.getElementById('colName').value);
+  if (isNaN(nameIdx)) { toast('⚠️ Please select the Name column', true); return; }
+  const admIdx = parseInt(document.getElementById('colAdmission').value);
+  const tableIdx = parseInt(document.getElementById('colTable').value);
+
+  guestData = rows.map((row, i) => {
+    const name = String(row[nameIdx] || '').trim();
+    if (!name) return null;
+    const adm = isNaN(admIdx) ? 1 : (parseInt(row[admIdx]) === 2 ? 2 : 1);
+    const table = isNaN(tableIdx) ? null : (String(row[tableIdx]||'').trim()||null);
+    // Unique token: random 6 chars + zero-padded index = guaranteed unique
+    const rand = Math.random().toString(36).substr(2,6).toUpperCase();
+    const token = 'G_' + rand + '_' + String(i).padStart(3,'0');
+    return { name, token, allowed: adm, table, checkedIn: false, checkinTime: null, checkinOrder: null, manualCheckin: false };
+  }).filter(Boolean);
+
+  if (!guestData.length) { toast('⚠️ No valid guest names found', true); return; }
+
+  document.getElementById('generateBtn').disabled = true;
+  document.getElementById('progressWrap').style.display = 'block';
+  canvases = {};
+  setStep(3);
+
+  for (let i = 0; i < guestData.length; i++) {
+    const g = guestData[i];
+    try {
+      canvases[g.token] = await renderQR(g.token, 300);
+    } catch(e) {
+      console.error('QR error for', g.name, e);
+    }
+    const pct = Math.round((i + 1) / guestData.length * 100);
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressLabel').textContent = 'Generating ' + (i+1) + ' of ' + guestData.length + '…';
+    // Yield to browser every 5 to keep UI responsive
+    if (i % 5 === 0) await new Promise(r => setTimeout(r, 0));
+  }
+
+  document.getElementById('progressLabel').textContent = '✓ All ' + guestData.length + ' QR codes ready!';
+  renderResults();
+  setStep(4);
+}
+
+function renderResults() {
+  document.getElementById('statTotal').textContent = guestData.length;
+  document.getElementById('statSingle').textContent = guestData.filter(g=>g.allowed===1).length;
+  document.getElementById('statDouble').textContent = guestData.filter(g=>g.allowed===2).length;
+
+  const grid = document.getElementById('qrGrid');
+  grid.innerHTML = '';
+  guestData.forEach(g => {
+    const src = canvases[g.token];
+    if (!src) return;
+    const item = document.createElement('div');
+    item.className = 'qr-item';
+
+    const display = document.createElement('canvas');
+    display.width = src.width; display.height = src.height;
+    display.getContext('2d').drawImage(src, 0, 0);
+    display.style.width = '140px'; display.style.height = '140px';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'qr-name';
+    nameEl.textContent = g.name;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'qr-meta';
+    metaEl.textContent = 'Admission ×' + g.allowed + (g.table ? ' · Table ' + g.table : '');
+
+    const dlBtn = document.createElement('button');
+    dlBtn.className = 'qr-dl';
+    dlBtn.textContent = '⬇ Save';
+    dlBtn.onclick = e => { e.stopPropagation(); downloadSingle(g); };
+
+    item.appendChild(display);
+    item.appendChild(nameEl);
+    item.appendChild(metaEl);
+    item.appendChild(dlBtn);
+    item.onclick = () => downloadSingle(g);
+    grid.appendChild(item);
+  });
+
+  document.getElementById('mapCard').style.display = 'none';
+  document.getElementById('resultsSection').style.display = 'block';
+}
+
+function downloadSingle(g) {
+  const a = document.createElement('a');
+  a.download = sanitize(g.name) + '_QR.png';
+  a.href = canvases[g.token].toDataURL('image/png');
+  a.click();
+  toast('✓ Saved: ' + g.name);
+}
+
+async function downloadAllZip() {
+  if (!guestData.length) return;
+  toast('⏳ Building ZIP…');
+  await new Promise(r => setTimeout(r, 50)); // let toast render
+
+  try {
+    const zip = buildZip(guestData.map(g => ({
+      name: sanitize(g.name) + '_QR.png',
+      data: b64ToBytes(canvases[g.token].toDataURL('image/png').split(',')[1])
+    })));
+    const blob = new Blob([zip], { type: 'application/zip' });
+    const a = document.createElement('a');
+    a.download = 'wedding_qr_codes.zip';
+    a.href = URL.createObjectURL(blob);
+    a.click();
+    toast('✓ Downloaded ' + guestData.length + ' QR codes!');
+  } catch(e) {
+    console.error('ZIP error:', e);
+    toast('⚠️ ZIP failed — downloading individually…');
+    for (let i = 0; i < guestData.length; i++) {
+      downloadSingle(guestData[i]);
+      await new Promise(r => setTimeout(r, 200));
+    }
+    toast('✓ All ' + guestData.length + ' QRs downloaded!');
+  }
+}
+
+// ── PURE JS ZIP BUILDER ──
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function u32(n) {
+  return [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >> 24) & 0xff];
+}
+function u16(n) {
+  return [n & 0xff, (n >> 8) & 0xff];
+}
+
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZip(files) {
+  // files: [{name: string, data: Uint8Array}]
+  const enc = new TextEncoder();
+  const parts = [];
+  const centralDir = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = enc.encode(file.name);
+    const data = file.data;
+    const crc = crc32(data);
+    const size = data.length;
+
+    // Local file header
+    const lfh = [
+      0x50,0x4B,0x03,0x04,  // signature
+      ...u16(20),            // version needed
+      ...u16(0),             // flags
+      ...u16(0),             // compression (stored)
+      ...u16(0),             // mod time
+      ...u16(0),             // mod date
+      ...u32(crc),           // crc32
+      ...u32(size),          // compressed size
+      ...u32(size),          // uncompressed size
+      ...u16(nameBytes.length), // filename length
+      ...u16(0),             // extra length
+    ];
+
+    const localEntry = new Uint8Array(lfh.length + nameBytes.length + size);
+    localEntry.set(lfh, 0);
+    localEntry.set(nameBytes, lfh.length);
+    localEntry.set(data, lfh.length + nameBytes.length);
+    parts.push(localEntry);
+
+    // Central directory entry
+    const cde = [
+      0x50,0x4B,0x01,0x02,  // signature
+      ...u16(20),            // version made by
+      ...u16(20),            // version needed
+      ...u16(0),             // flags
+      ...u16(0),             // compression
+      ...u16(0),             // mod time
+      ...u16(0),             // mod date
+      ...u32(crc),           // crc32
+      ...u32(size),          // compressed size
+      ...u32(size),          // uncompressed size
+      ...u16(nameBytes.length), // filename length
+      ...u16(0),             // extra length
+      ...u16(0),             // comment length
+      ...u16(0),             // disk number
+      ...u16(0),             // internal attrs
+      ...u32(0),             // external attrs
+      ...u32(offset),        // local header offset
+    ];
+    const cdEntry = new Uint8Array(cde.length + nameBytes.length);
+    cdEntry.set(cde, 0);
+    cdEntry.set(nameBytes, cde.length);
+    centralDir.push(cdEntry);
+    offset += localEntry.length;
+  }
+
+  const cdSize = centralDir.reduce((s, e) => s + e.length, 0);
+  const eocd = [
+    0x50,0x4B,0x05,0x06,   // signature
+    ...u16(0),              // disk number
+    ...u16(0),              // disk with cd
+    ...u16(files.length),   // entries on disk
+    ...u16(files.length),   // total entries
+    ...u32(cdSize),         // cd size
+    ...u32(offset),         // cd offset
+    ...u16(0),              // comment length
+  ];
+
+  const total = offset + cdSize + eocd.length;
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const p of parts)      { out.set(p, pos); pos += p.length; }
+  for (const c of centralDir) { out.set(c, pos); pos += c.length; }
+  out.set(eocd, pos);
+  return out;
+}
+
+function downloadJSON() {
+  const blob = new Blob([JSON.stringify(guestData, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.download = 'wedding_guests.json';
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  toast('✓ JSON saved — upload this to the check-in admin page!');
+}
+
+function sanitize(name) {
+  return name.replace(/[^a-zA-Z0-9\s_-]/g,'').replace(/\s+/g,'_').substring(0,50);
+}
+
+function setStep(n) {
+  [1,2,3,4].forEach(i => {
+    const el = document.getElementById('step'+i);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    if (i === n) el.classList.add('active');
+  });
+}
+
+function startOver() {
+  guestData=[]; rows=[]; headers=[]; canvases={};
+  document.getElementById('resultsSection').style.display='none';
+  document.getElementById('mapCard').style.display='none';
+  document.getElementById('uploadCard').style.display='block';
+  document.getElementById('fileInput').value='';
+  document.getElementById('generateBtn').disabled=false;
+  document.getElementById('progressWrap').style.display='none';
+  document.getElementById('progressFill').style.width='0%';
+  setStep(1);
+}
+
+let toastTimer;
+function toast(msg, isError=false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = isError ? '#c62828' : 'var(--green)';
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+
+</script>
+</body>
+</html>
